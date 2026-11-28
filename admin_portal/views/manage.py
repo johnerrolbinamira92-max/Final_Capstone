@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
-from database import get_local_connection, get_registered_admin_names
+from database import get_local_connection
 from views.encode import (
     CONTACT_NUMBER_INPUT_VALIDATION,
     _calculate_age,
@@ -93,13 +93,6 @@ def _matches_patient_case_number(record, case_number):
 
 def _detail_label(field_name):
     return field_name.replace("_", " ").strip().title()
-
-
-def _admin_name_options(current_value=None):
-    options = get_registered_admin_names()
-    if current_value and current_value not in options:
-        options.append(current_value)
-    return options
 
 
 def _information_noted_by_options(current_value=None):
@@ -2429,7 +2422,7 @@ def _render_return_session_edit_form(
             )
         with noted_by_column:
             noted_by_value = session["Information Noted By"] or ""
-            noted_by_options = _admin_name_options(noted_by_value)
+            noted_by_options = _information_noted_by_options(noted_by_value)
             information_noted_by = st.selectbox(
                 "Information Noted By",
                 noted_by_options,
@@ -2621,7 +2614,7 @@ def _render_return_session_form(patient_id: int, case_number: str) -> None:
         with noted_by_column:
             information_noted_by = st.selectbox(
                 "Information Noted By",
-                _admin_name_options(),
+                _information_noted_by_options(),
                 index=None,
                 accept_new_options=True,
                 key=f"return-session-noted-by-select-{patient_id}",

@@ -119,6 +119,33 @@ class PatientInputValidationTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertFalse(record_tables.is_valid_worker_name(value))
 
+    def test_information_noted_by_options_use_admin_defaults(self):
+        self.assertEqual(
+            list(encode.INFORMATION_NOTED_BY_OPTIONS),
+            ["Admin 1", "Admin 2"],
+        )
+        self.assertEqual(
+            manage._information_noted_by_options(),
+            ["Admin 1", "Admin 2"],
+        )
+        self.assertEqual(
+            manage._information_noted_by_options("Former Admin"),
+            ["Admin 1", "Admin 2", "Former Admin"],
+        )
+
+        errors = encode._encode_validation_errors(
+            contact_number="09123456789",
+            calculated_age=25,
+            household_member_count=3,
+            annual_income=1000,
+            poverty_threshold=500,
+            family_composition=pd.DataFrame(
+                columns=record_tables.FAMILY_COLUMNS
+            ),
+            worker_name="Admin 2",
+        )
+        self.assertEqual(errors, [])
+
     def test_family_and_patient_name_errors_are_reported_on_save(self):
         family = pd.DataFrame(
             [{"Name": "Kid 2", "Age": 8, "Monthly Income": 0}]
