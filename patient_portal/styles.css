@@ -561,6 +561,9 @@ h1 em { color: var(--teal-bright); font-weight: 500; }
 .panel { padding: 26px; border: 1px solid var(--line); border-radius: 28px; background: var(--surface); }
 .panel h3 { margin-bottom: 3px; font-size: 23px; line-height: 1.3; }
 .panel-intro { margin-bottom: 17px; color: var(--muted); font-size: 13px; }
+.callback-inputs { min-width: 0; margin: 0; padding: 0; border: 0; }
+.callback-inputs:disabled { opacity: .55; cursor: not-allowed; }
+.callback-inputs:disabled * { cursor: not-allowed; }
 .regional-scope-notice {
   display: flex;
   align-items: flex-start;
@@ -740,6 +743,7 @@ textarea::placeholder, input::placeholder { color: #759994; opacity: 1; }
 .button-submit { width: 100%; min-height: 52px; border-radius: 999px; background: var(--coral); color: #fff; }
 .button-submit.private-submit { background: var(--teal); }
 .button-submit:disabled { opacity: .6; cursor: wait; }
+.requires-regional-confirmation .button-submit:disabled { opacity: .55; cursor: not-allowed; }
 .entry-actions { display: grid; gap: 10px; align-content: start; }
 .signin-helper { margin: 0; color: #FCD34D; font-size: .95rem; font-weight: 600; line-height: 1.5; text-align: center; }
 .retention-note { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.6; text-align: center; }

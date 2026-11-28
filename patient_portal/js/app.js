@@ -108,6 +108,7 @@ const messageField = document.querySelector("#message");
 const countLabel = document.querySelector("#character-count");
 const contactField = document.querySelector("#patient-contact");
 const regionalEligibility = document.querySelector("#regional-eligibility");
+const callbackInputs = document.querySelector("#callback-inputs");
 const submitButton = document.querySelector("#submit-button");
 const viewTabs = Array.from(document.querySelectorAll('[role="tab"]'));
 const authDialog = document.querySelector("#auth-dialog");
@@ -1715,9 +1716,15 @@ function setFlow(value) {
 
 function updateSubmitButtonState() {
   const selectedFlow = form.querySelector('input[name="next-step"]:checked');
+  const isCallbackEnabled = regionalEligibility.checked;
+  callbackInputs.disabled = !isCallbackEnabled;
   submitButton.disabled =
     !selectedFlow ||
-    (selectedFlow.value === "help" && !regionalEligibility.checked);
+    (selectedFlow.value === "help" && !isCallbackEnabled);
+  document.querySelector(".entry-actions").classList.toggle(
+    "requires-regional-confirmation",
+    selectedFlow?.value === "help" && !isCallbackEnabled
+  );
 }
 
 regionalEligibility.addEventListener("change", () => {
