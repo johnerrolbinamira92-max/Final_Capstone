@@ -243,7 +243,7 @@ def show_audit_page():
                 )
             with filter_columns[1]:
                 selected_date = st.date_input(
-                    "Date (Manila)",
+                    "Date",
                     value=None,
                     key="audit-trail-date-filter",
                 )
@@ -274,8 +274,8 @@ def show_audit_page():
                         hide_index=True,
                         alt="Administrative audit trail",
                     )
-        except Exception as error:
-            st.error(f"Unable to retrieve audit trail entries: {error}")
+        except Exception:
+            st.error("Unable to retrieve audit trail entries right now.")
 
 
 if __name__ == "__main__":

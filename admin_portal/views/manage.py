@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from database import get_local_connection, get_registered_admin_names
 from views.encode import (
     CONTACT_NUMBER_INPUT_VALIDATION,
@@ -27,10 +28,11 @@ from views.record_tables import (
     dataframe_from_storage,
     dataframe_to_storage,
     family_column_config,
-    is_valid_person_name,
     format_date_for_display,
     parse_stored_date,
     validate_person_names,
+    is_valid_worker_name,
+    validate_worker_names,
     validate_family_composition,
 )
 from views.patient_intake import (
@@ -237,6 +239,10 @@ def _clear_view_edit_widgets(prefix):
             st.session_state.pop(key, None)
 
 
+VIEW_RECORD_RESTORE_SECTION_KEY = "view_record_restore_section"
+RECORD_SCROLL_TARGET_SECTION_KEY = "record_scroll_target_section"
+
+
 def _apply_pending_view_edit_cleanup():
     prefix = st.session_state.pop("view_edit_cleanup_prefix", None)
     if prefix:
@@ -302,8 +308,8 @@ def _render_editable_patient_section(
             key=f"view-intake-section-header-{section_key}",
         ):
             st.markdown(
-                f'<div class="view-record-section-title">'
-                f"{html.escape(title)}</div>",
+                f'<div id="section-{html.escape(section_key, quote=True)}" '
+                f'class="view-record-section-title">{html.escape(title)}</div>',
                 unsafe_allow_html=True,
             )
             if st.button(
@@ -352,6 +358,7 @@ def _render_editable_patient_section(
                 )
 
             if cancel_clicked:
+                st.session_state[RECORD_SCROLL_TARGET_SECTION_KEY] = section_key
                 st.session_state["view_edit_cleanup_prefix"] = (
                     _view_edit_widget_prefix(patient_id, section_key)
                 )
@@ -359,10 +366,15 @@ def _render_editable_patient_section(
                 st.session_state.pop("view_editing_patient_id", None)
                 st.rerun()
             if save_clicked:
+                st.session_state[RECORD_SCROLL_TARGET_SECTION_KEY] = section_key
                 if section_key == "identifying" and (
                     not str(updates.get("first_name") or "").strip()
                     or not str(updates.get("last_name") or "").strip()
                 ):
+                    st.session_state.pop(
+                        RECORD_SCROLL_TARGET_SECTION_KEY,
+                        None,
+                    )
                     st.error("First name and last name are required.")
                     return
                 validation_errors = _view_section_validation_errors(
@@ -370,6 +382,10 @@ def _render_editable_patient_section(
                     updates,
                 )
                 if validation_errors:
+                    st.session_state.pop(
+                        RECORD_SCROLL_TARGET_SECTION_KEY,
+                        None,
+                    )
                     for validation_error in validation_errors:
                         st.error(validation_error)
                     return
@@ -381,7 +397,11 @@ def _render_editable_patient_section(
                         updates,
                     )
                 except Exception as error:
-                    st.error(f"Unable to save {title}: {error}")
+                    st.session_state.pop(
+                        RECORD_SCROLL_TARGET_SECTION_KEY,
+                        None,
+                    )
+                    st.error(f"Unable to save {title} right now.")
                 else:
                     st.session_state["view_edit_cleanup_prefix"] = (
                         _view_edit_widget_prefix(patient_id, section_key)
@@ -515,7 +535,7 @@ def _view_section_validation_errors(section_key, updates):
     errors = []
     if section_key == "referral":
         errors.extend(
-            validate_person_names(
+            validate_worker_names(
                 {"Worker Name": updates.get("referral_noted_by")}
             )
         )
@@ -1684,14 +1704,14 @@ def _render_selected_patient_detail(selected_id):
     try:
         conn = get_local_connection()
     except Exception as error:
-        st.error(f"Unable to open the local patient archive: {error}")
+        st.error("Unable to open the local patient archive.")
         return
     try:
         selected_patient = conn.execute(
             "SELECT * FROM patients WHERE patient_id = ?", (selected_id,)
         ).fetchone()
     except Exception as error:
-        st.error(f"Unable to read the selected patient record: {error}")
+        st.error("Unable to read the selected patient record.")
         return
     finally:
         conn.close()
@@ -1709,9 +1729,15 @@ def _render_selected_patient_detail(selected_id):
         st.session_state.get("manage_return_session_patient_id") == selected_id
     )
     with st.container(key="selected-patient-details"):
-        _render_view_record_scroll_preserver(selected_id)
+        _render_view_record_scroll_preserver(
+            selected_id,
+            skip_saved_scroll_restore=bool(
+                st.session_state.get(RECORD_SCROLL_TARGET_SECTION_KEY)
+                or st.session_state.get(VIEW_RECORD_RESTORE_SECTION_KEY)
+            ),
+        )
         case_column, delete_column = st.columns(
-            [8, 0.45],
+            [8, 1.2],
             vertical_alignment="center",
             gap="small",
         )
@@ -1721,11 +1747,11 @@ def _render_selected_patient_detail(selected_id):
         if not logging_return_session:
             with delete_column:
                 if st.button(
-                    "",
+                    "Delete",
                     key=f"delete_selected_patient_{selected_id}",
                     icon=":material/delete:",
                     help="Delete record",
-                    width="content",
+                    width="stretch",
                 ):
                     st.session_state["manage_delete_patient_id"] = selected_id
                     st.session_state.pop("manage_edit_patient_id", None)
@@ -1733,6 +1759,10 @@ def _render_selected_patient_detail(selected_id):
                     st.session_state.pop("manage_delete_return_session_id", None)
                     st.rerun()
         if logging_return_session:
+            st.markdown(
+                '<div id="section-return_sessions"></div>',
+                unsafe_allow_html=True,
+            )
             st.subheader("Log Return Session")
             _render_return_session_form(selected_id, case_number)
             return
@@ -1756,7 +1786,11 @@ def _render_selected_patient_detail(selected_id):
                 vertical_alignment="center",
             )
             with heading_column:
-                st.markdown("#### Return Sessions")
+                st.markdown(
+                    '<div id="section-return_sessions">'
+                    "<h4>Return Sessions</h4></div>",
+                    unsafe_allow_html=True,
+                )
             with action_column:
                 if st.button(
                     "+ Log Return Session",
@@ -1817,6 +1851,8 @@ def _close_patient_detail_dialog():
         "manage_edit_return_session_id",
         "manage_delete_return_session_id",
         "record_results_table",
+        VIEW_RECORD_RESTORE_SECTION_KEY,
+        RECORD_SCROLL_TARGET_SECTION_KEY,
     ):
         st.session_state.pop(key, None)
     section_key = st.session_state.pop("view_editing_section", None)
@@ -1830,7 +1866,11 @@ def _close_patient_detail_dialog():
         _clear_view_edit_widgets(pending_prefix)
 
 
-def _render_view_record_scroll_preserver(patient_id):
+def _render_view_record_scroll_preserver(
+    patient_id,
+    *,
+    skip_saved_scroll_restore=False,
+):
     is_new_patient = (
         st.session_state.get("view_record_scroll_patient_id") != patient_id
     )
@@ -1845,6 +1885,7 @@ def _render_view_record_scroll_preserver(patient_id):
       const parentDocument = parentWindow.document;
       const storage = parentWindow.sessionStorage;
       const resetScroll = __RESET_SCROLL__;
+      const skipSavedScrollRestore = __SKIP_SAVED_SCROLL_RESTORE__;
 
       if (resetScroll) {
         storage.setItem(storageKey, "0");
@@ -1911,7 +1952,7 @@ def _render_view_record_scroll_preserver(patient_id):
         const element = findScrollTarget();
         if (element) {
           attachScrollListener(element);
-          if (Number.isFinite(savedScroll)) {
+          if (!skipSavedScrollRestore && Number.isFinite(savedScroll)) {
             const maxScroll = element.scrollHeight - element.clientHeight;
             if (savedScroll <= maxScroll + 1) {
               element.scrollTop = savedScroll;
@@ -1932,7 +1973,114 @@ def _render_view_record_scroll_preserver(patient_id):
         "__RESET_SCROLL__",
         json.dumps(is_new_patient),
     )
+    script = script.replace(
+        "__SKIP_SAVED_SCROLL_RESTORE__",
+        json.dumps(skip_saved_scroll_restore),
+    )
     st.html(script, unsafe_allow_javascript=True)
+
+
+def _render_view_record_section_scroll_restore():
+    section_key = st.session_state.pop(
+        RECORD_SCROLL_TARGET_SECTION_KEY,
+        None,
+    )
+    legacy_section_key = st.session_state.pop(
+        VIEW_RECORD_RESTORE_SECTION_KEY,
+        None,
+    )
+    if not section_key:
+        section_key = legacy_section_key
+    if not section_key:
+        return
+
+    section_id = f"section-{section_key}"
+    section_card_class = f"st-key-view-intake-section-{section_key}"
+    script = f"""
+    <script>
+    (() => {{
+      const parentWindow = window.parent;
+      const parentDocument = window.parent.document;
+      const sectionId = {json.dumps(section_id)};
+      const sectionCardClass = {json.dumps(section_card_class)};
+      const startedAt = Date.now();
+
+      const restoreSection = () => {{
+        parentWindow.requestAnimationFrame(() => {{
+          parentWindow.setTimeout(() => {{
+            const dialog = Array.from(
+              parentDocument.querySelectorAll(
+                '[role="dialog"], [data-testid="stDialog"]',
+              ),
+            ).find((element) =>
+              element.querySelector(".st-key-selected-patient-details"),
+            );
+            const anchor = dialog && Array.from(
+              dialog.querySelectorAll("[id]"),
+            ).find((element) => element.id === sectionId);
+
+            if (dialog && anchor) {{
+              let targetEl = anchor;
+              for (
+                let element = anchor;
+                element && element !== dialog;
+                element = element.parentElement
+              ) {{
+                if (element.classList.contains(sectionCardClass)) {{
+                  targetEl = element;
+                  break;
+                }}
+              }}
+
+              targetEl.scrollIntoView({{
+                behavior: "instant",
+                block: "start",
+              }});
+              parentWindow.requestAnimationFrame(() => {{
+                let scrollContainer = targetEl.parentElement;
+                while (
+                  scrollContainer &&
+                  scrollContainer !== parentDocument.body
+                ) {{
+                  const style = parentWindow.getComputedStyle(scrollContainer);
+                  if (
+                    /(auto|scroll)/.test(style.overflowY) &&
+                    scrollContainer.scrollHeight >
+                      scrollContainer.clientHeight + 1
+                  ) {{
+                    break;
+                  }}
+                  scrollContainer = scrollContainer.parentElement;
+                }}
+                if (
+                  !scrollContainer ||
+                  scrollContainer === parentDocument.body
+                ) {{
+                  return;
+                }}
+
+                const targetTop = targetEl.getBoundingClientRect().top;
+                const containerTop =
+                  scrollContainer.getBoundingClientRect().top;
+                scrollContainer.scrollTop = Math.max(
+                  0,
+                  scrollContainer.scrollTop + targetTop - containerTop - 16,
+                );
+              }});
+              return;
+            }}
+            if (Date.now() - startedAt < 2000) {{
+              parentWindow.setTimeout(restoreSection, 150);
+            }}
+          }}, 150);
+        }});
+      }};
+
+      restoreSection();
+    }})();
+    </script>
+    """
+    components.html(script, height=0)
 
 
 def _save_return_session(
@@ -2235,7 +2383,7 @@ def _render_return_session_edit_form(
             MEDICATION_COLUMNS,
         )
     except (TypeError, ValueError) as error:
-        st.error(f"Unable to edit this return session: {error}")
+        st.error("Unable to edit this return session.")
         return
 
     if medication_table.empty:
@@ -2388,17 +2536,21 @@ def _render_return_session_edit_form(
         "Cancel Edit",
         key=f"{prefix}-cancel",
     ):
+        st.session_state[RECORD_SCROLL_TARGET_SECTION_KEY] = "return_sessions"
         st.session_state.pop("manage_edit_return_session_id", None)
         st.rerun()
 
     if submitted:
+        st.session_state[RECORD_SCROLL_TARGET_SECTION_KEY] = "return_sessions"
         if not attendance_status.strip():
+            st.session_state.pop(RECORD_SCROLL_TARGET_SECTION_KEY, None)
             st.error("Attendance / Status is required.")
             return
-        if not is_valid_person_name(information_noted_by):
+        if not is_valid_worker_name(information_noted_by):
+            st.session_state.pop(RECORD_SCROLL_TARGET_SECTION_KEY, None)
             st.error(
-                "Worker Name: Names must contain letters only and cannot "
-                "include numbers."
+                "Worker Name: Use letters, spaces, numbers, periods, "
+                "hyphens, and apostrophes only."
             )
             return
         try:
@@ -2429,7 +2581,8 @@ def _render_return_session_edit_form(
                 ),
             )
         except (sqlite3.Error, TypeError, ValueError, RuntimeError) as error:
-            st.error(f"Unable to update the return session: {error}")
+            st.session_state.pop(RECORD_SCROLL_TARGET_SECTION_KEY, None)
+            st.error("Unable to update the return session.")
         else:
             st.session_state.pop("manage_edit_return_session_id", None)
             st.session_state["manage_success_message"] = (
@@ -2562,10 +2715,12 @@ def _render_return_session_form(patient_id: int, case_number: str) -> None:
         )
 
     if submitted:
-        if not is_valid_person_name(information_noted_by):
+        st.session_state[RECORD_SCROLL_TARGET_SECTION_KEY] = "return_sessions"
+        if not is_valid_worker_name(information_noted_by):
+            st.session_state.pop(RECORD_SCROLL_TARGET_SECTION_KEY, None)
             st.error(
-                "Worker Name: Names must contain letters only and cannot "
-                "include numbers."
+                "Worker Name: Use letters, spaces, numbers, periods, "
+                "hyphens, and apostrophes only."
             )
             return
         try:
@@ -2593,7 +2748,8 @@ def _render_return_session_form(patient_id: int, case_number: str) -> None:
                 ),
             )
         except (sqlite3.Error, TypeError, ValueError) as error:
-            st.error(f"Unable to save the return session: {error}")
+            st.session_state.pop(RECORD_SCROLL_TARGET_SECTION_KEY, None)
+            st.error("Unable to save the return session.")
         else:
             st.session_state.pop("manage_return_session_patient_id", None)
             st.session_state["manage_success_message"] = (
@@ -2609,7 +2765,7 @@ def _render_return_session_history(
     try:
         conn = get_local_connection()
     except Exception as error:
-        st.error(f"Unable to open the local patient archive: {error}")
+        st.error("Unable to open the local patient archive.")
         return
     try:
         sessions = conn.execute(
@@ -2641,7 +2797,7 @@ def _render_return_session_history(
             (patient_id,),
         ).fetchall()
     except Exception as error:
-        st.error(f"Unable to read return-session history: {error}")
+        st.error("Unable to read return-session history.")
         return
     finally:
         conn.close()
@@ -2750,7 +2906,7 @@ def _render_return_session_history(
                                     ValueError,
                                 ) as error:
                                     st.error(
-                                        f"Unable to delete the return session: {error}"
+                                        "Unable to delete the return session."
                                     )
                                 else:
                                     st.session_state.pop(
@@ -2928,6 +3084,7 @@ def show_patient_detail_dialog(selected_id, success_message=None):
     if success_message:
         st.success(success_message)
     _render_selected_patient_detail(selected_id)
+    _render_view_record_section_scroll_restore()
 
 
 def _render_patient_delete_confirmation(patient_id, patient):
@@ -2957,7 +3114,7 @@ def _render_patient_delete_confirmation(patient_id, patient):
                 try:
                     conn = get_local_connection()
                 except Exception as error:
-                    st.error(f"Unable to open the local patient archive: {error}")
+                    st.error("Unable to open the local patient archive.")
                     return
                 try:
                     with conn:
@@ -2985,7 +3142,7 @@ def _render_patient_delete_confirmation(patient_id, patient):
                             ),
                         )
                 except Exception as error:
-                    st.error(f"Unable to delete the patient record: {error}")
+                    st.error("Unable to delete the patient record.")
                 else:
                     st.session_state.pop("manage_delete_patient_id", None)
                     st.session_state.pop("manage_edit_patient_id", None)
@@ -3598,9 +3755,11 @@ def _render_patient_editor(target_id, p):
                         "Guardian Name": g_first,
                         "Contact Person": g_contact,
                         "Informant Name": primary_src,
-                        "Worker Name": ref_by,
                     }
                 )
+            )
+            validation_errors.extend(
+                validate_worker_names({"Worker Name": ref_by})
             )
             if g_contact_number and not _is_valid_contact_number(g_contact_number):
                 validation_errors.append(
@@ -3639,7 +3798,7 @@ def _render_patient_editor(target_id, p):
             try:
                 conn = get_local_connection()
             except Exception as error:
-                st.error(f"Unable to open the local patient archive: {error}")
+                st.error("Unable to open the local patient archive.")
                 return
             try:
                 with conn:
@@ -3770,7 +3929,7 @@ def _render_patient_editor(target_id, p):
                 )
                 st.rerun()
             except Exception as error:
-                st.error(f"Failed to complete transaction adjustments: {error}")
+                st.error("Unable to complete the transaction adjustments.")
             finally:
                 conn.close()
 
@@ -3814,7 +3973,7 @@ def show_manage_page():
     try:
         conn = get_local_connection()
     except Exception as error:
-        st.error(f"Unable to open the local patient archive: {error}")
+        st.error("Unable to open the local patient archive.")
         return
     try:
         all_records = conn.execute(
@@ -3827,7 +3986,7 @@ def show_manage_page():
             """
         ).fetchall()
     except Exception as error:
-        st.error(f"Unable to read local patient records: {error}")
+        st.error("Unable to read local patient records.")
         return
     finally:
         conn.close()
@@ -3836,7 +3995,7 @@ def show_manage_page():
     try:
         address_hierarchy = _load_bicol_address_hierarchy()
     except Exception as error:
-        st.error(f"Unable to load the Bicol geographic filters: {error}")
+        st.error("Unable to load the geographic filters.")
         return
     genders = sorted(
         {record["sex"].strip() for record in record_dicts if record["sex"] and record["sex"].strip()},
@@ -3856,75 +4015,85 @@ def show_manage_page():
         if province_record
         else []
     )
-    selected_city = st.session_state.get("record_filter_city")
-    if selected_city not in municipality_options:
+    selected_municipality = st.session_state.get("record_filter_city")
+    if selected_municipality not in municipality_options:
         st.session_state.pop("record_filter_city", None)
         _clear_record_barangay()
-        selected_city = None
+        selected_municipality = None
 
     municipality_record = next(
         (
             municipality
             for municipality in province_record["municipalities"]
-            if municipality["name"] == selected_city
+            if municipality["name"] == selected_municipality
         ),
         None,
-    ) if province_record and selected_city else None
+    ) if province_record and selected_municipality else None
     barangay_options = (
         [barangay["name"] for barangay in municipality_record["barangays"]]
         if municipality_record
         else []
     )
-    if st.session_state.get("record_filter_barangay") not in barangay_options:
+    selected_barangay = st.session_state.get("record_filter_barangay")
+    if selected_barangay not in barangay_options:
         st.session_state.pop("record_filter_barangay", None)
+        selected_barangay = None
 
     with search_controls_placeholder.container():
         st.markdown("**Restricted Name Lookup**")
-        name_lookup_column, filter_button_column = st.columns(
-            [0.88, 0.12],
-            gap="small",
-            vertical_alignment="center",
-        )
+        st.session_state.setdefault("manage_filters_open", False)
         st.session_state.setdefault("patient_name_lookup_query", "")
         st.session_state.pop("patient_name_lookup_visible", None)
-        with name_lookup_column:
-            with st.container(
-                horizontal=True,
-                wrap=False,
-                vertical_alignment="center",
-                gap="small",
-                key="record-name-lookup-controls",
-            ):
-                with st.container(key="record-name-lookup", width="stretch"):
-                    name_search_term = st.text_input(
-                        "Restricted Name Lookup",
-                        key="patient_name_lookup_query",
-                        placeholder="Enter a patient name",
-                        type="password",
-                        autocomplete="off",
-                        label_visibility="collapsed",
-                        width="stretch",
-                    ).strip()
-                st.button(
-                    "✕",
-                    help="Clear search",
-                    key="patient-name-lookup-clear",
-                    type="tertiary",
-                    disabled=not st.session_state["patient_name_lookup_query"],
-                    width="content",
-                    on_click=_clear_patient_name_lookup,
-                )
-        with filter_button_column:
-            with st.popover(
+        with st.container(
+            horizontal=True,
+            wrap=False,
+            vertical_alignment="center",
+            gap="small",
+            key="record-name-lookup-controls",
+        ):
+            with st.container(key="record-name-lookup", width="stretch"):
+                name_search_term = st.text_input(
+                    "Restricted Name Lookup",
+                    key="patient_name_lookup_query",
+                    placeholder="Enter a patient name",
+                    type="password",
+                    autocomplete="off",
+                    label_visibility="collapsed",
+                    width="stretch",
+                ).strip()
+            st.button(
+                "✕",
+                help="Clear search",
+                key="patient-name-lookup-clear",
+                type="tertiary",
+                disabled=not st.session_state["patient_name_lookup_query"],
+                width="content",
+                on_click=_clear_patient_name_lookup,
+            )
+            if st.button(
                 "",
-                icon=":material/filter_alt:",
+                icon=":material/filter_list:",
                 help="Filter records",
-                key="record_filters_popover",
-                width="stretch",
+                key="manage-filters-toggle",
+                type="tertiary",
+                width="content",
             ):
-                province_column, city_column, barangay_column, gender_column = (
-                    st.columns(4)
-                )
+                st.session_state["manage_filters_open"] = not st.session_state[
+                    "manage_filters_open"
+                ]
+
+        selected_province = st.session_state.get("record_filter_province")
+        selected_municipality = st.session_state.get("record_filter_city")
+        selected_barangay = st.session_state.get("record_filter_barangay")
+        selected_gender = st.session_state.get(
+            "record_filter_gender",
+            "All genders",
+        )
+        min_age = st.session_state.get("record_filter_minimum_age", 0)
+        max_age = st.session_state.get("record_filter_maximum_age", 120)
+        if st.session_state.get("manage_filters_open", False):
+            with st.container(border=True, key="record_filters_content"):
+                province_column, city_column, barangay_column = st.columns(3)
                 with province_column:
                     selected_province = st.selectbox(
                         "Province",
@@ -3932,10 +4101,11 @@ def show_manage_page():
                         index=None,
                         placeholder="Choose a Bicol province",
                         key="record_filter_province",
+                        persist_state="page",
                         on_change=_clear_record_city_and_barangay,
                     )
                 with city_column:
-                    selected_city = st.selectbox(
+                    selected_municipality = st.selectbox(
                         "Municipality / City",
                         municipality_options,
                         index=None,
@@ -3946,6 +4116,7 @@ def show_manage_page():
                         ),
                         disabled=selected_province is None,
                         key="record_filter_city",
+                        persist_state="page",
                         on_change=_clear_record_barangay,
                     )
                 with barangay_column:
@@ -3955,35 +4126,39 @@ def show_manage_page():
                         index=None,
                         placeholder=(
                             "Choose a municipality or city first"
-                            if selected_city is None
+                            if selected_municipality is None
                             else "Choose a barangay"
                         ),
-                        disabled=selected_city is None,
+                        disabled=selected_municipality is None,
                         key="record_filter_barangay",
+                        persist_state="page",
                     )
+
+                gender_column, minimum_age_column, maximum_age_column = st.columns(3)
                 with gender_column:
                     selected_gender = st.selectbox(
                         "Gender",
                         ["All genders", *genders],
                         key="record_filter_gender",
+                        persist_state="page",
                     )
-
-                minimum_age_column, maximum_age_column = st.columns(2)
                 with minimum_age_column:
-                    minimum_age = st.number_input(
+                    min_age = st.number_input(
                         "Minimum age",
                         min_value=0,
                         max_value=120,
                         value=0,
                         key="record_filter_minimum_age",
+                        persist_state="page",
                     )
                 with maximum_age_column:
-                    maximum_age = st.number_input(
+                    max_age = st.number_input(
                         "Maximum age",
                         min_value=0,
                         max_value=120,
                         value=120,
                         key="record_filter_maximum_age",
+                        persist_state="page",
                     )
 
         st.markdown("**Patient ID**")
@@ -4027,7 +4202,7 @@ def show_manage_page():
             "Enter a four-digit year and unique number to search by Patient ID."
         )
 
-    if minimum_age > maximum_age:
+    if min_age > max_age:
         st.error("Minimum age cannot be greater than maximum age.")
         return
 
@@ -4047,9 +4222,9 @@ def show_manage_page():
             _location_key(record["province"]) != _location_key(selected_province)
         ):
             continue
-        if selected_city is not None and (
+        if selected_municipality is not None and (
             _location_key(record["city_municipality"])
-            != _location_key(selected_city)
+            != _location_key(selected_municipality)
         ):
             continue
         if selected_barangay is not None and (
@@ -4060,12 +4235,12 @@ def show_manage_page():
             (record["sex"] or "").casefold() != selected_gender.casefold()
         ):
             continue
-        if minimum_age > 0 or maximum_age < 120:
+        if min_age > 0 or max_age < 120:
             try:
                 age = int(record["calculated_age"])
             except (TypeError, ValueError):
                 continue
-            if not minimum_age <= age <= maximum_age:
+            if not min_age <= age <= max_age:
                 continue
         filtered_records.append(record)
 
@@ -4073,11 +4248,11 @@ def show_manage_page():
         case_number_search_term
         or name_search_term
         or selected_province is not None
-        or selected_city is not None
+        or selected_municipality is not None
         or selected_barangay is not None
         or selected_gender != "All genders"
-        or minimum_age > 0
-        or maximum_age < 120
+        or min_age > 0
+        or max_age < 120
     )
     with st.container(key="admin-search-results"):
         if not record_dicts:

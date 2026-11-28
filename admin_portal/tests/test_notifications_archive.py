@@ -13,6 +13,33 @@ notifications = importlib.import_module("views.notifications")
 
 
 class NotificationArchiveTests(unittest.TestCase):
+    def test_only_patient_help_requests_can_trigger_new_notification_toasts(self):
+        read_ids = set()
+        toasted_ids = set()
+        items = [
+            {
+                "id": "appointment:17",
+                "kind": "appointment",
+                "title": "Admin-created appointment",
+            },
+            {
+                "id": "help_request:23",
+                "kind": "help_request",
+                "title": "Patient callback request",
+            },
+        ]
+
+        new_items = notifications._new_untoasted_notifications(
+            items,
+            read_ids,
+            toasted_ids,
+        )
+
+        self.assertEqual(
+            [item["id"] for item in new_items],
+            ["help_request:23"],
+        )
+
     def test_mark_all_read_clears_streamlit_data_cache(self):
         connection = Mock()
         with (

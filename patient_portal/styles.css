@@ -866,6 +866,7 @@ textarea::placeholder, input::placeholder { color: #759994; opacity: 1; }
   color: #f0fdf9;
   font-size: 1.25rem;
   font-weight: 600;
+  font-style: italic;
   line-height: 1.6;
 }
 .journal-save-toast-footer {

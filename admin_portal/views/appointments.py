@@ -787,8 +787,6 @@ def _render_appointment_metrics(
                 counts = _appointment_summary_counts(initial_appointments, today)
             else:
                 st.error("Unable to refresh appointment counts from Supabase.")
-                with st.expander("Technical details"):
-                    st.code(str(error))
                 return
 
     metrics = st.columns(3)
@@ -1037,12 +1035,6 @@ def _render_selected_day(appointments, selected_date, client):
                         ("Received", _format_received_at(received_at))
                     )
             else:
-                metadata.append(
-                    (
-                        "Patient app ID",
-                        _format_optional(appointment.get("patient_id")),
-                    )
-                )
                 reason = _format_optional(appointment.get("reason"))
                 if reason != "Not provided":
                     quote_label = "Reason"
@@ -1338,8 +1330,6 @@ def _update_appointment_outcome(
             raise RuntimeError("No matching appointment was updated.")
     except Exception as error:
         st.error("Unable to save this appointment outcome in Supabase.")
-        with st.expander("Technical details"):
-            st.code(str(error))
         return False
 
     _invalidate_schedule_data_caches()
@@ -1354,7 +1344,7 @@ def _update_appointment_outcome(
     except Exception as error:
         st.warning(
             "The appointment outcome was saved, but its local activity entry "
-            f"could not be written: {error}"
+            "could not be written."
         )
     st.session_state["appointment_flash"] = (
         f"Appointment outcome recorded as "
@@ -1398,8 +1388,6 @@ def _reschedule_appointment(client, appointment, new_date, new_time):
             raise RuntimeError("No matching appointment was rescheduled.")
     except Exception as error:
         st.error("Unable to reschedule this appointment in Supabase.")
-        with st.expander("Technical details"):
-            st.code(str(error))
         return False
 
     _invalidate_schedule_data_caches()
@@ -1415,7 +1403,7 @@ def _reschedule_appointment(client, appointment, new_date, new_time):
     except Exception as error:
         st.warning(
             "The appointment was rescheduled, but its local activity entry "
-            f"could not be written: {error}"
+            "could not be written."
         )
 
     st.session_state["appointment_flash"] = (
@@ -1646,8 +1634,6 @@ def _render_schedule_form(client):
             "Unable to save the appointment to Supabase. Verify the project URL, "
             "appointments table, and INSERT permissions."
         )
-        with st.expander("Technical details"):
-            st.code(str(error))
         return
 
     _invalidate_schedule_data_caches()
@@ -1660,8 +1646,8 @@ def _render_schedule_form(client):
         )
     except Exception as error:
         st.warning(
-            "The appointment was saved to Supabase, but its local audit entry "
-            f"could not be written: {error}"
+            "The appointment was saved online, but its local audit entry "
+            "could not be written."
         )
 
     st.session_state["appointment_flash"] = (
@@ -1725,7 +1711,6 @@ def _render_schedule_list(appointments, client):
                     "**Email:** "
                     f"{_format_patient_email(appointment.get('patient_email'))}"
                 )
-                st.write(f"**Patient app ID:** {appointment['patient_id'] or 'Not linked'}")
                 st.write(f"**Status:** {status}")
                 reason = _format_optional(appointment.get("reason"))
                 if reason != "Not provided":
@@ -1766,8 +1751,6 @@ def _render_schedule_list(appointments, client):
                         "Unable to update the appointment in Supabase. Verify "
                         "the project URL, appointment, and UPDATE permissions."
                     )
-                    with st.expander("Technical details"):
-                        st.code(str(error))
                 else:
                     _invalidate_schedule_data_caches()
                     action_type = (
@@ -1801,7 +1784,7 @@ def _render_schedule_list(appointments, client):
                     except Exception as error:
                         st.warning(
                             "The online status was updated, but its local audit "
-                            f"entry could not be written: {error}"
+                            "entry could not be written."
                         )
                     st.session_state["appointment_flash"] = (
                         f"Appointment status updated to {selected_status}."
@@ -1842,8 +1825,6 @@ def _render_help_requests(client):
             "supabase/patient_help_requests.sql and verify that the admin app uses "
             "a server-side Supabase service-role/secret key."
         )
-        with st.expander("Technical details"):
-            st.code(str(error))
         return
 
     if not requests:
@@ -1910,8 +1891,6 @@ def _render_help_requests(client):
                         )
                 except Exception as error:
                     st.error("Unable to update the confidential request status.")
-                    with st.expander("Technical details"):
-                        st.code(str(error))
                 else:
                     _invalidate_schedule_data_caches()
                     action_type = (
@@ -1944,7 +1923,7 @@ def _render_help_requests(client):
                     except Exception as error:
                         st.warning(
                             "The request status was updated, but its local audit "
-                            f"entry could not be written: {error}"
+                            "entry could not be written."
                         )
                     st.session_state["appointment_flash"] = (
                         f"Help request status updated to {selected_status}."
@@ -2001,8 +1980,6 @@ def show_appointments_page():
                         "patient-help-request SQL setup scripts, and verify "
                         "SELECT permissions."
                     )
-                    with st.expander("Technical details"):
-                        st.code(str(error))
                     return
 
         if client is not None and calendar_appointments is not None:
@@ -2010,14 +1987,14 @@ def show_appointments_page():
                 _save_appointment_snapshot(calendar_appointments)
             except sqlite3.Error as error:
                 st.warning(
-                    "Appointments loaded from Supabase, but the offline snapshot "
-                    f"could not be saved: {error}"
+                    "Appointments loaded online, but the offline snapshot "
+                    "could not be saved."
                 )
         else:
             try:
                 cached_snapshot = _load_appointment_snapshot()
             except (sqlite3.Error, ValueError) as error:
-                st.error(f"Unable to read the offline appointment snapshot: {error}")
+                st.error("Unable to read the offline appointment snapshot.")
                 return
             if cached_snapshot is None:
                 st.info(

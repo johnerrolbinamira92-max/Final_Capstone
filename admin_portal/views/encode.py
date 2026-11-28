@@ -32,6 +32,7 @@ from views.record_tables import (
     dataframe_to_storage,
     family_column_config,
     validate_person_names,
+    validate_worker_names,
     validate_family_composition,
 )
 
@@ -69,6 +70,9 @@ def _is_valid_nonnegative_number(value, *, integer=False, max_value=None):
     )
 
 
+_WORKER_NAME_NOT_PROVIDED = object()
+
+
 def _encode_validation_errors(
     *,
     contact_number,
@@ -78,9 +82,12 @@ def _encode_validation_errors(
     poverty_threshold,
     family_composition,
     name_fields=None,
+    worker_name=_WORKER_NAME_NOT_PROVIDED,
 ):
     errors = []
     errors.extend(validate_person_names(name_fields or {}))
+    if worker_name is not _WORKER_NAME_NOT_PROVIDED:
+        errors.extend(validate_worker_names({"Worker Name": worker_name}))
     if not _is_valid_contact_number(contact_number):
         errors.append("Contact Number must contain 11 digits starting with 09.")
     if not _is_valid_nonnegative_number(
@@ -141,7 +148,9 @@ def _refresh_case_number_sequence(year_key, sequence_key):
             ).rsplit("-", 1)[1]
         except ValueError as error:
             st.session_state[sequence_key] = ""
-            st.session_state[error_key] = str(error)
+            st.session_state[error_key] = (
+                "A Patient ID could not be generated for this year."
+            )
         else:
             st.session_state.pop(error_key, None)
 
@@ -924,8 +933,8 @@ def show_encode_page():
             "Guardian Name": guardian_name,
             "Contact Person": g_contact_person,
             "Informant Name": primary_source_info,
-            "Worker Name": referral_noted_by,
         },
+        worker_name=referral_noted_by,
     )
     if submit_button:
         if not _is_four_digit_value(patient_year) or not _is_four_digit_value(
@@ -1006,7 +1015,7 @@ def show_encode_page():
                         last_name,
                     )
                 except ValueError as e:
-                    st.error(f"⚠️ Validation Error: {str(e)}")
+                    st.error("Please check the patient details and try again.")
                 else:
                     st.session_state.pop("show_encode_dialog", None)
                     st.session_state["encode_success_toast"] = (
@@ -1015,7 +1024,7 @@ def show_encode_page():
                     _reset_encode_form(scroll_to_top=False)
                     save_succeeded = True
             except Exception as e:
-                st.error(f"❌ Storage Execution Error: {str(e)}")
+                st.error("Unable to save the patient record right now.")
 
     if save_succeeded:
         st.rerun()

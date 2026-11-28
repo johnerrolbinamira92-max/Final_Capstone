@@ -232,7 +232,9 @@ def _submit_home_quick_search():
             )
         except Exception as error:
             st.session_state["home_quick_search_results"] = []
-            st.session_state["home_quick_search_error"] = str(error)
+            st.session_state["home_quick_search_error"] = (
+                "Unable to search local patient records right now."
+            )
     else:
         st.session_state["home_quick_search_results"] = []
 
@@ -378,8 +380,6 @@ def _render_overview_toolbar(
                                     st.error(
                                         "Unable to mark notifications as read."
                                     )
-                                    with st.expander("Technical details"):
-                                        st.code(str(error))
                                 else:
                                     st.rerun()
                             if callback_requests_cached_at:
@@ -584,8 +584,6 @@ def _render_appointments(appointments, today, appointments_page, error=None):
         upcoming = None
         if error is not None:
             st.warning("Upcoming appointments could not be loaded.")
-            with st.expander("Technical details"):
-                st.code(str(error))
         elif appointments is None:
             st.info("Appointment details require a connection to Supabase.")
         else:
@@ -677,7 +675,9 @@ def show_home_dashboard_page(
             st.session_state["home_quick_search_error"] = None
         except Exception as error:
             st.session_state["home_quick_search_results"] = []
-            st.session_state["home_quick_search_error"] = str(error)
+            st.session_state["home_quick_search_error"] = (
+                "Unable to search local patient records right now."
+            )
 
     today = datetime.now(ZoneInfo("Asia/Manila")).date()
     try:
@@ -700,7 +700,7 @@ def show_home_dashboard_page(
             )
         )
     except Exception as error:
-        st.error(f"Unable to load the home dashboard: {error}")
+        st.error("Unable to load the home dashboard right now.")
         return
     appointment_error = None
     appointments = None
@@ -871,7 +871,7 @@ def show_home_dashboard_page(
                         appointment_error,
                     )
                 except Exception as error:
-                    st.error(f"Unable to display upcoming appointments: {error}")
+                    st.error("Unable to display upcoming appointments right now.")
 
     if (
         st.session_state.get("manage_selected_patient_id") is None

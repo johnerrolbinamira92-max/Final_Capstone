@@ -2,6 +2,7 @@ import importlib
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import pandas as pd
 from streamlit.testing.v1 import AppTest
@@ -13,6 +14,42 @@ record_tables = importlib.import_module("views.record_tables")
 
 
 class PatientInputValidationTests(unittest.TestCase):
+    def test_patient_record_section_scroll_restore_consumes_target(self):
+        state = {
+            manage.RECORD_SCROLL_TARGET_SECTION_KEY: "identifying",
+        }
+        with (
+            patch.object(manage.st, "session_state", state),
+            patch.object(manage.components, "html") as render_component,
+        ):
+            manage._render_view_record_section_scroll_restore()
+
+        self.assertNotIn(manage.RECORD_SCROLL_TARGET_SECTION_KEY, state)
+        script = render_component.call_args.args[0]
+        self.assertIn("section-identifying", script)
+        self.assertIn("window.parent.document", script)
+        self.assertIn("parentWindow.requestAnimationFrame", script)
+        self.assertIn("parentWindow.setTimeout", script)
+        self.assertIn('behavior: "instant"', script)
+        self.assertIn('block: "start"', script)
+        self.assertEqual(render_component.call_args.kwargs["height"], 0)
+
+    def test_patient_record_scroll_restore_keeps_return_session_compatibility(self):
+        state = {
+            manage.VIEW_RECORD_RESTORE_SECTION_KEY: "return_sessions",
+        }
+        with (
+            patch.object(manage.st, "session_state", state),
+            patch.object(manage.components, "html") as render_component,
+        ):
+            manage._render_view_record_section_scroll_restore()
+
+        self.assertNotIn(manage.VIEW_RECORD_RESTORE_SECTION_KEY, state)
+        self.assertIn(
+            "section-return_sessions",
+            render_component.call_args.args[0],
+        )
+
     def test_mobile_number_requires_eleven_digits_starting_with_09(self):
         self.assertTrue(encode._is_valid_contact_number(""))
         self.assertTrue(encode._is_valid_contact_number("09123456789"))
@@ -74,6 +111,14 @@ class PatientInputValidationTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertFalse(record_tables.is_valid_person_name(value))
 
+    def test_worker_name_validation_allows_digits_and_rejects_symbols(self):
+        for value in ("Admin 1", "Admin 2", "Nurse Maria 2", "Nurse-Maria", "O'Neil"):
+            with self.subTest(value=value):
+                self.assertTrue(record_tables.is_valid_worker_name(value))
+        for value in ("", "   ", "Admin/2", "Admin_2", "Admin@2"):
+            with self.subTest(value=value):
+                self.assertFalse(record_tables.is_valid_worker_name(value))
+
     def test_family_and_patient_name_errors_are_reported_on_save(self):
         family = pd.DataFrame(
             [{"Name": "Kid 2", "Age": 8, "Monthly Income": 0}]
@@ -113,7 +158,7 @@ class PatientInputValidationTests(unittest.TestCase):
         )
 
         self.assertEqual(len(identifying_errors), 1)
-        self.assertEqual(len(worker_errors), 1)
+        self.assertEqual(len(worker_errors), 0)
 
     def test_dismissing_log_session_resets_substate_but_keeps_patient_open(self):
         state = {
@@ -147,6 +192,78 @@ class PatientInputValidationTests(unittest.TestCase):
         app.button(key="clear-name").click().run()
 
         self.assertEqual(app.session_state["patient_name_lookup_query"], "")
+
+    def test_manage_filters_collapse_preserves_active_values(self):
+        record = {
+            "patient_id": 1,
+            "patient_case_number": "BOC-2026-0001",
+            "first_name": "Test",
+            "middle_name": "",
+            "last_name": "Patient",
+            "extension_name": "",
+            "calculated_age": 30,
+            "sex": "Female",
+            "city_municipality": "City of Tabaco",
+            "province": "Albay",
+            "barangay": "San Roque",
+        }
+        connection = Mock()
+        connection.execute.return_value.fetchall.return_value = [record]
+        address_hierarchy = {
+            "Albay": {
+                "municipalities": [
+                    {
+                        "name": "City of Tabaco",
+                        "barangays": [{"name": "San Roque"}],
+                    }
+                ]
+            }
+        }
+        app = AppTest.from_string(
+            "from views import manage\nmanage.show_manage_page()"
+        )
+
+        with (
+            patch.object(manage, "get_local_connection", return_value=connection),
+            patch.object(
+                manage,
+                "_load_bicol_address_hierarchy",
+                return_value=address_hierarchy,
+            ),
+        ):
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.session_state["manage_filters_open"])
+
+            app.button(key="manage-filters-toggle").click().run()
+            app.selectbox(key="record_filter_province").select("Albay").run()
+            app.selectbox(key="record_filter_city").select(
+                "City of Tabaco"
+            ).run()
+            app.selectbox(key="record_filter_barangay").select(
+                "San Roque"
+            ).run()
+            app.selectbox(key="record_filter_gender").select("Female").run()
+            app.number_input(key="record_filter_minimum_age").set_value(20).run()
+            app.number_input(key="record_filter_maximum_age").set_value(40).run()
+            app.button(key="manage-filters-toggle").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertFalse(app.session_state["manage_filters_open"])
+        self.assertEqual(
+            [
+                app.session_state[key]
+                for key in (
+                    "record_filter_province",
+                    "record_filter_city",
+                    "record_filter_barangay",
+                    "record_filter_gender",
+                    "record_filter_minimum_age",
+                    "record_filter_maximum_age",
+                )
+            ],
+            ["Albay", "City of Tabaco", "San Roque", "Female", 20, 40],
+        )
 
 
 if __name__ == "__main__":

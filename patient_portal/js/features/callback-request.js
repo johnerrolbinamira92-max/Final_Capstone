@@ -148,7 +148,7 @@ export async function sendHelpRequest({
     onSuccess();
   } catch (error) {
     console.error("Could not send callback request.", error);
-    showFeedback(error.message || "The request could not be sent. Please call the center for help.", "error");
+    showFeedback("The request could not be sent. Please check your connection or call the center for help.", "error");
   } finally {
     form.removeAttribute("aria-busy");
     form.querySelectorAll("input, textarea, button").forEach((field) => {

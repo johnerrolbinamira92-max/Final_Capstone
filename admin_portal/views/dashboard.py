@@ -923,7 +923,7 @@ def _load_portal_engagement_snapshot():
         TypeError,
         ValueError,
     ) as error:
-        return None, "error", f"Could not read the local engagement snapshot: {error}"
+        return None, "error", "Could not read the local engagement snapshot."
 
     if not SUPABASE_URL or not SUPABASE_KEY or not is_supabase_connection_available():
         return cached_snapshot, "cached" if cached_snapshot else "unavailable", None
@@ -938,9 +938,9 @@ def _load_portal_engagement_snapshot():
         if is_supabase_connection_error(error):
             is_supabase_connection_available.clear()
             return cached_snapshot, "cached" if cached_snapshot else "unavailable", None
-        return None, "error", f"Could not load portal engagement metrics: {error}"
+        return None, "error", "Could not load portal engagement metrics right now."
     except (KeyError, TypeError, ValueError) as error:
-        return None, "error", f"Could not load portal engagement metrics: {error}"
+        return None, "error", "Could not load portal engagement metrics right now."
 
     try:
         _save_portal_engagement_cache(snapshot)
@@ -948,7 +948,7 @@ def _load_portal_engagement_snapshot():
         return (
             snapshot,
             "online_uncached",
-            f"Live metrics loaded, but the offline snapshot could not be saved: {error}",
+            "Live metrics loaded, but the offline snapshot could not be saved.",
         )
     return snapshot, "online", None
 
@@ -1089,9 +1089,9 @@ def _load_portal_engagement_event_counts(timeframe):
                 "Timestamped engagement events are not installed yet. "
                 "Run portal_engagement.sql in Supabase.",
             )
-        return None, f"Could not load timestamped engagement events: {error}"
+        return None, "Could not load timestamped engagement events right now."
     except (KeyError, TypeError, ValueError) as error:
-        return None, f"Could not load timestamped engagement events: {error}"
+        return None, "Could not load timestamped engagement events right now."
 
 
 def _load_patient_help_request_count(timeframe):
@@ -1110,9 +1110,9 @@ def _load_patient_help_request_count(timeframe):
         if is_supabase_connection_error(error):
             is_supabase_connection_available.clear()
             return None, "Supabase is unavailable for patient help requests."
-        return None, f"Could not load patient help requests: {error}"
+        return None, "Could not load patient help requests right now."
     except (KeyError, TypeError, ValueError) as error:
-        return None, f"Could not load patient help requests: {error}"
+        return None, "Could not load patient help requests right now."
 
 
 def _fetch_portal_request_rows_for_table(client, table_name):
@@ -1399,9 +1399,9 @@ def _load_portal_request_analytics(timeframe):
         if is_supabase_connection_error(error):
             is_supabase_connection_available.clear()
             return None, "Supabase is unavailable for request analytics."
-        return None, f"Could not load request analytics: {error}"
+        return None, "Could not load request analytics right now."
     except (KeyError, TypeError, ValueError) as error:
-        return None, f"Could not load request analytics: {error}"
+        return None, "Could not load request analytics right now."
 
 
 def _render_portal_engagement(snapshot):
@@ -1773,7 +1773,7 @@ def show_dashboard_page():
         df = _load_patient_locations()
         address_hierarchy = _load_bicol_address_hierarchy()
     except Exception as error:
-        st.error(f"Unable to load patient statistics: {error}")
+        st.error("Unable to load patient statistics right now.")
         return
 
     with st.container(key="admin-statistics-page"):

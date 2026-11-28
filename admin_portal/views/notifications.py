@@ -537,7 +537,9 @@ def _new_untoasted_notifications(items, read_ids, toasted_ids):
     return [
         item
         for item in items
-        if item["id"] not in toasted_ids and item["id"] not in read_ids
+        if item.get("kind") == "help_request"
+        and item["id"] not in toasted_ids
+        and item["id"] not in read_ids
     ]
 
 
@@ -922,7 +924,7 @@ def _render_notification_list(
         try:
             _mark_notifications_read([opened_id])
         except Exception as error:
-            read_error = str(error)
+            read_error = "Unable to update saved notification status."
         else:
             read_ids.add(opened_id)
 
@@ -1019,8 +1021,6 @@ def _update_notification(client, item, updates):
             raise RuntimeError("The request was not updated; no matching record was returned.")
     except Exception as error:
         st.error("Unable to update this appointment in Supabase.")
-        with st.expander("Technical details"):
-            st.code(str(error))
         return False
 
     from views.appointments import _invalidate_schedule_data_caches
@@ -1086,7 +1086,7 @@ def _update_notification(client, item, updates):
     except Exception as error:
         st.warning(
             "The appointment was updated, but its local activity entry "
-            f"could not be written: {error}"
+            "could not be written."
         )
 
     confirmation = {
@@ -1461,8 +1461,6 @@ def _render_notification_items(items, client):
         read_ids = _load_notification_read_ids()
     except Exception as error:
         st.error("Unable to load saved notification read status.")
-        with st.expander("Technical details"):
-            st.code(str(error))
         return
 
     with st.container(key="notification-shared-filter-row"):
@@ -1566,8 +1564,6 @@ def _render_notification_items(items, client):
                     )
                 except Exception as error:
                     st.error("Unable to mark notifications as read.")
-                    with st.expander("Technical details"):
-                        st.code(str(error))
                 else:
                     st.rerun()
 
@@ -1618,7 +1614,7 @@ def _render_cached_notification_feed():
     try:
         cached_snapshot = _load_notification_snapshot()
     except (sqlite3.Error, ValueError) as error:
-        st.error(f"Unable to read the offline notification snapshot: {error}")
+        st.error("Unable to read the offline notification snapshot.")
         return
 
     if cached_snapshot is None:
@@ -1661,8 +1657,6 @@ def _render_live_notification_feed(client):
 
     for source, error in errors:
         st.error(f"Unable to load {source}.")
-        with st.expander("Technical details"):
-            st.code(str(error))
 
     if errors:
         st.warning("Some notification sources could not be loaded.")
@@ -1704,8 +1698,6 @@ def render_notification_alerts(cached_items=None, cached_read_ids=None):
             read_ids = _load_notification_read_ids()
         except Exception as error:
             st.error("Unable to load saved notification read status.")
-            with st.expander("Technical details"):
-                st.code(str(error))
             return
 
     current_ids = {item["id"] for item in items}

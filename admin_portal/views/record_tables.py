@@ -72,6 +72,35 @@ PERSON_NAME_INPUT_VALIDATION = (
 PERSON_NAME_VALIDATION_MESSAGE = (
     "Names must contain letters only and cannot include numbers."
 )
+WORKER_NAME_PATTERN = r"[A-Za-z0-9À-ÿÑñ\s.'-]+"
+WORKER_NAME_VALIDATION_MESSAGE = (
+    "Worker Name: Use letters, spaces, numbers, periods, hyphens, "
+    "and apostrophes only."
+)
+
+
+def is_valid_worker_name(value):
+    if value is None:
+        return False
+    try:
+        if pd.isna(value):
+            return False
+    except (TypeError, ValueError):
+        pass
+    name = str(value).strip()
+    return (
+        bool(name)
+        and re.fullmatch(WORKER_NAME_PATTERN, name) is not None
+        and any(character.isalnum() for character in name)
+    )
+
+
+def validate_worker_names(fields):
+    return [
+        f"{label}: {WORKER_NAME_VALIDATION_MESSAGE}"
+        for label, value in fields.items()
+        if not is_valid_worker_name(value)
+    ]
 
 
 def is_valid_person_name(value):

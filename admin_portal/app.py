@@ -61,8 +61,8 @@ def _brand_mark_markup(class_name):
 
     try:
         image_data = base64.b64encode(BOC_LOGO_PATH.read_bytes()).decode("ascii")
-    except OSError as error:
-        st.warning(f"Unable to read the configured Brothers of Charity logo: {error}")
+    except OSError:
+        st.warning("The Brothers of Charity logo could not be loaded.")
         return f'<span class="{class_name}">✚</span>'
     return (
         f'<img class="{class_name}" '
@@ -1882,6 +1882,35 @@ st.markdown(
         outline-offset: 2px;
     }
 
+    [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] [role="combobox"],
+    [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] input,
+    [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] span,
+    [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] p,
+    .st-key-record_filters_content [data-baseweb="select"] > div,
+    .st-key-record_filters_content [data-baseweb="select"] [role="combobox"],
+    .st-key-record_filters_content [data-baseweb="select"] input,
+    .st-key-record_filters_content [data-baseweb="select"] span,
+    .st-key-record_filters_content [data-baseweb="select"] p {
+        min-width: 8rem;
+        color: #f0fdf4 !important;
+        -webkit-text-fill-color: #f0fdf4 !important;
+    }
+
+    [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    .st-key-record_filters_content [data-baseweb="select"] > div {
+        min-height: 2.75rem;
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+
+    [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] input::placeholder,
+    .st-key-record_filters_content [data-baseweb="select"] input::placeholder {
+        color: #f0fdf4 !important;
+        -webkit-text-fill-color: #f0fdf4 !important;
+        opacity: 1 !important;
+    }
+
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
             scroll-behavior: auto !important;
@@ -1958,6 +1987,52 @@ st.markdown(
             border-color: var(--hfrc-line) !important;
             background-color: var(--hfrc-surface-raised) !important;
             color: var(--hfrc-text) !important;
+        }
+
+        [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] [role="combobox"],
+        [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] input,
+        [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] span,
+        [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] p,
+        .st-key-record_filters_content [data-baseweb="select"] > div,
+        .st-key-record_filters_content [data-baseweb="select"] [role="combobox"],
+        .st-key-record_filters_content [data-baseweb="select"] input,
+        .st-key-record_filters_content [data-baseweb="select"] span,
+        .st-key-record_filters_content [data-baseweb="select"] p {
+            min-width: 8rem;
+            color: #f0fdf4 !important;
+            -webkit-text-fill-color: #f0fdf4 !important;
+        }
+
+        [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        .st-key-record_filters_content [data-baseweb="select"] > div {
+            min-height: 2.75rem;
+            padding-left: 12px !important;
+            padding-right: 12px !important;
+        }
+
+        [data-testid="stPopoverBody"] [data-testid="stSelectbox"] [data-baseweb="select"] input::placeholder,
+        .st-key-record_filters_content [data-baseweb="select"] input::placeholder {
+            color: #f0fdf4 !important;
+            -webkit-text-fill-color: #f0fdf4 !important;
+            opacity: 1 !important;
+        }
+
+        .st-key-record_filters_content {
+            box-sizing: border-box !important;
+            width: 100% !important;
+            min-width: 0 !important;
+        }
+
+        .st-key-record_filters_content [data-testid="stHorizontalBlock"] {
+            width: 100% !important;
+            min-width: 0 !important;
+        }
+
+        .st-key-record_filters_content [data-baseweb="select"] > div > div:first-child {
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+            overflow: visible !important;
         }
 
         [data-testid="stBaseButton-secondary"],
@@ -2520,12 +2595,16 @@ st.markdown(
 
         .st-key-selected-patient-details [class*="st-key-delete_selected_patient_"] button {
             box-sizing: border-box;
-            width: 38px !important;
-            min-width: 38px !important;
+            width: auto !important;
+            min-width: 5.5rem !important;
             min-height: 38px !important;
             height: 38px !important;
-            padding: 0 !important;
+            padding: 0 .75rem !important;
             border-radius: 8px !important;
+        }
+
+        .st-key-selected-patient-details .view-record-section-title {
+            scroll-margin-top: 16px;
         }
 
         .st-key-selected-patient-details [class*="st-key-view-intake-section-header-"] [data-testid="stHorizontalBlock"],
@@ -2636,9 +2715,27 @@ st.markdown(
 
         .st-key-selected-patient-details [class*="st-key-delete_selected_patient_"] [data-testid="stButton"] button,
         .st-key-selected-patient-details [class*="st-key-delete_selected_patient_"] [data-testid="stButton"] button * {
-            border-color: rgba(239, 68, 68, .45) !important;
-            background: rgba(239, 68, 68, .12) !important;
-            color: #ef4444 !important;
+            border-color: #94a3b8 !important;
+            background: #1e293b !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            box-shadow: none !important;
+            text-shadow: none !important;
+        }
+
+        .st-key-selected-patient-details [class*="st-key-delete_selected_patient_"] [data-testid="stButton"] button:hover,
+        .st-key-selected-patient-details [class*="st-key-delete_selected_patient_"] [data-testid="stButton"] button:hover * {
+            border-color: #cbd5e1 !important;
+            background: #334155 !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            box-shadow: none !important;
+            text-shadow: none !important;
+        }
+
+        .st-key-selected-patient-details [class*="st-key-delete_selected_patient_"] [data-testid="stButton"] button:focus-visible {
+            outline: 2px solid #f0fdf4 !important;
+            outline-offset: 2px !important;
         }
 
         .st-key-selected-patient-details [data-testid="stDataFrame"],
@@ -2752,6 +2849,58 @@ st.markdown(
             border-radius: .6rem !important;
         }
 
+        [data-baseweb="popover"] [data-baseweb="select"] > div > div:first-child,
+        [data-testid="stPopoverBody"] [data-baseweb="select"] > div > div:first-child,
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div > div:first-child,
+        .st-key-record_filters_content [data-baseweb="select"] > div > div:first-child {
+            display: flex !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+            overflow: visible !important;
+        }
+
+        [data-baseweb="popover"] [data-baseweb="select"] > div > div:first-child > div,
+        [data-testid="stPopoverBody"] [data-baseweb="select"] > div > div:first-child > div,
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div > div:first-child > div,
+        .st-key-record_filters_content [data-baseweb="select"] > div > div:first-child > div,
+        [data-baseweb="select"] [class*="singleValue"],
+        [data-baseweb="select"] [class*="single-value"],
+        [data-baseweb="select"] div[value],
+        [data-baseweb="select"] [data-baseweb="select-value"] {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: auto !important;
+            max-width: none !important;
+            min-width: 0 !important;
+            overflow: visible !important;
+            font-size: 0.92rem !important;
+            color: #f0fdf4 !important;
+            -webkit-text-fill-color: #f0fdf4 !important;
+        }
+
+        [data-baseweb="popover"] [data-baseweb="select"] div[value],
+        [data-baseweb="popover"] [data-baseweb="select"] span,
+        [data-baseweb="popover"] [data-baseweb="select"] > div > div:first-child,
+        [data-testid="stPopoverBody"] [data-baseweb="select"] div[value],
+        [data-testid="stPopoverBody"] [data-baseweb="select"] span,
+        [data-testid="stPopoverBody"] [data-baseweb="select"] > div > div:first-child,
+        .st-key-record_filters_content [data-baseweb="select"] div[value],
+        .st-key-record_filters_content [data-baseweb="select"] span,
+        .st-key-record_filters_content [data-baseweb="select"] > div > div:first-child {
+            display: flex !important;
+            align-items: center !important;
+            width: auto !important;
+            max-width: none !important;
+            flex: 1 1 auto !important;
+            min-width: 60px !important;
+            overflow: visible !important;
+            color: #f0fdf4 !important;
+            -webkit-text-fill-color: #f0fdf4 !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+        }
+
         [data-testid="stMainBlockContainer"]:has(.st-key-encode-page-header) [data-testid="stTextInput"] input::placeholder,
         [data-testid="stMainBlockContainer"]:has(.st-key-encode-page-header) [data-testid="stNumberInput"] input::placeholder,
         [data-testid="stMainBlockContainer"]:has(.st-key-encode-page-header) [data-testid="stTextArea"] textarea::placeholder {
@@ -2857,10 +3006,16 @@ def show_login_page():
                             st.session_state["admin_auth_mode"] = "offline"
                             st.session_state["admin_profile"] = admin
                             st.rerun()
-                    except PermissionError as error:
-                        login_error = str(error)
-                    except Exception as error:
-                        login_error = f"Unable to authenticate with Supabase: {error}"
+                    except PermissionError:
+                        login_error = (
+                            "Unable to access the local administrator account "
+                            "right now. Please try again."
+                        )
+                    except Exception:
+                        login_error = (
+                            "Unable to sign in right now. Please check your "
+                            "internet connection and try again."
+                        )
                     else:
                         try:
                             cache_local_admin_user(
@@ -3005,7 +3160,8 @@ if notification_read_state_error is not None:
 elif not notification_data_available:
     if notification_data_error is not None:
         callback_requests_error = (
-            f"Unable to load callback requests: {notification_data_error}"
+            "Unable to load callback requests right now. "
+            "Please check your internet connection."
         )
     elif any(
         source == "patient help requests"
@@ -3164,11 +3320,7 @@ with st.sidebar:
                 st.warning(
                     f"Unread notifications could not be checked for {source}."
                 )
-                with st.expander("Notification status details"):
-                    st.code(str(error))
             if notification_read_state_error is not None:
                 st.error("Unable to load saved notification read status.")
-                with st.expander("Notification read status details"):
-                    st.code(str(notification_read_state_error))
 
 pg.run()

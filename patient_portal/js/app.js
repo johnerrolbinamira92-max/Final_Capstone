@@ -189,8 +189,8 @@ callbackLink.textContent = "Request a callback";
 entryToastFooter.appendChild(callbackLink);
 entryToastFooter.appendChild(document.createTextNode(" or call "));
 const ncmhLink = document.createElement("a");
-ncmhLink.href = "tel:1553";
-ncmhLink.textContent = "NCMH 1553";
+ncmhLink.href = "tel:+639178998727";
+ncmhLink.textContent = "NCMH 0917-899-8727";
 entryToastFooter.appendChild(ncmhLink);
 entryToastFooter.appendChild(document.createTextNode("."));
 entryToastCard.appendChild(entryToastFooter);
@@ -1508,7 +1508,7 @@ accountSettingsEmailForm.addEventListener("submit", async (event) => {
     console.error("Could not update the account email.", error);
     if (currentSession && currentSession.user.id === sessionUserId) {
       accountSettingsEmailStatus.textContent =
-        error.message || "Could not update your email. Please try again.";
+        "Could not update your email. Please check your connection and try again.";
       accountSettingsEmailStatus.classList.add("error");
     }
   } finally {
@@ -1544,7 +1544,7 @@ accountSettingsPasswordForm.addEventListener("submit", async (event) => {
     console.error("Could not update the account password.", error);
     if (currentSession && currentSession.user.id === sessionUserId) {
       accountSettingsPasswordStatus.textContent =
-        error.message || "Could not update your password. Please try again.";
+        "Could not update your password. Please check your connection and try again.";
       accountSettingsPasswordStatus.classList.add("error");
     }
   } finally {
@@ -1670,7 +1670,7 @@ authForm.addEventListener("submit", async (event) => {
     setAuthMode("signin");
   } catch (error) {
     console.error("Authentication failed.", error);
-    authError.textContent = error.message || "We couldn’t complete sign-in. Please check your details and try again.";
+    authError.textContent = "We couldn’t complete sign-in. Please check your connection and try again.";
     authError.hidden = false;
   } finally {
     authSubmit.disabled = false;

@@ -717,8 +717,8 @@ def get_supabase_client() -> Client | None:
             httpx_client=client,
         )
         return create_client(SUPABASE_URL, SUPABASE_KEY, options=options)
-    except Exception as e:
-        st.error(f"Failed to instantiate cloud connection: {e}")
+    except Exception:
+        st.error("Unable to connect to the online service right now.")
         return None
 
 # Automatically run offline check on boot initialization
