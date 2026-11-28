@@ -107,6 +107,7 @@ const form = document.querySelector("#entry-form");
 const messageField = document.querySelector("#message");
 const countLabel = document.querySelector("#character-count");
 const contactField = document.querySelector("#patient-contact");
+const regionalEligibility = document.querySelector("#regional-eligibility");
 const submitButton = document.querySelector("#submit-button");
 const viewTabs = Array.from(document.querySelectorAll('[role="tab"]'));
 const authDialog = document.querySelector("#auth-dialog");
@@ -1194,6 +1195,7 @@ function clearSignedInUiState(showGuestEntries = true) {
   if (showGuestEntries) privateEntries.setUser(null);
   privateEntries.clearLegacyStorage();
 
+  document.querySelector("#callback-confirmation").hidden = true;
   form.reset();
   callbackSchedule.reset();
   countLabel.textContent = "0 / 10,000";
@@ -1706,10 +1708,22 @@ function setFlow(value) {
     : isPrivate
       ? 'Store my Safe Space entry <span aria-hidden="true">›</span>'
       : "Choose an option to continue";
-  submitButton.disabled = !isSelected;
+  updateSubmitButtonState();
   submitButton.classList.toggle("private-submit", isPrivate);
   hideFeedback();
 }
+
+function updateSubmitButtonState() {
+  const selectedFlow = form.querySelector('input[name="next-step"]:checked');
+  submitButton.disabled =
+    !selectedFlow ||
+    (selectedFlow.value === "help" && !regionalEligibility.checked);
+}
+
+regionalEligibility.addEventListener("change", () => {
+  updateSubmitButtonState();
+  hideFeedback();
+});
 
 document.querySelectorAll('input[name="next-step"]').forEach((input) => {
   input.addEventListener("change", () => setFlow(input.value));
@@ -1751,6 +1765,7 @@ contactField.addEventListener("input", () => {
 });
 form.addEventListener("reset", () => {
   contactField.maxLength = 13;
+  window.setTimeout(updateSubmitButtonState, 0);
 });
 
 form.addEventListener("submit", async (event) => {
@@ -1765,6 +1780,11 @@ form.addEventListener("submit", async (event) => {
     return;
   }
   const mode = selectedFlow.value;
+  if (mode === "help" && !regionalEligibility.checked) {
+    showFeedback("Please confirm that you currently reside within the Bicol Region (Region V) before submitting.", "error");
+    regionalEligibility.focus();
+    return;
+  }
   const text = messageField.value.trim();
   if (!text) {
     showFeedback("Write a little about what’s on your mind before continuing.", "error");
@@ -1820,6 +1840,7 @@ form.addEventListener("submit", async (event) => {
         }
       }
     });
+    updateSubmitButtonState();
     if (guestTokenSaveFailed) {
       showFeedback("Your request was sent, but this browser could not save its private notification reference. Please save your request details or call the center for updates.", "error");
     }
