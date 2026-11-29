@@ -37,13 +37,16 @@ from views.record_tables import (
 )
 from views.patient_intake import (
     ADMINISTRATIVE_STATUS_OPTIONS,
+    ADMISSION_DATE_VALIDATION_MESSAGE,
     CIVIL_STATUS_OPTIONS,
     EDUCATIONAL_ATTAINMENT_OPTIONS,
     FIELD_LABELS,
     INFORMATION_NOTED_BY_OPTIONS,
+    MIN_ADMISSION_DATE,
     MIN_BIRTH_DATE,
     SECTION_TITLES,
     SEX_OPTIONS,
+    is_valid_admission_date,
 )
 
 BICOL_ADDRESS_FILE = (
@@ -131,7 +134,7 @@ def _render_patient_detail_fields(fields):
 
 
 VIEW_SECTION_COLUMNS = {
-    "administration": {"status"},
+    "administration": {"date_registered", "status"},
     "referral": {
         "referral_noted_by",
         "referring_person_or_instance",
@@ -526,7 +529,14 @@ def _view_numeric_value(value, *, integer=False):
 
 def _view_section_validation_errors(section_key, updates):
     errors = []
-    if section_key == "referral":
+    if section_key == "administration":
+        if "date_registered" in updates:
+            admission_date = parse_stored_date(
+                updates.get("date_registered")
+            )
+            if not is_valid_admission_date(admission_date):
+                errors.append(ADMISSION_DATE_VALIDATION_MESSAGE)
+    elif section_key == "referral":
         errors.extend(
             validate_worker_names(
                 {"Worker Name": updates.get("referral_noted_by")}
@@ -606,6 +616,24 @@ def _render_view_section_editor(patient_id, patient, section_key):
         status_options = list(ADMINISTRATIVE_STATUS_OPTIONS)
         if current_status and current_status not in status_options:
             status_options.append(current_status)
+        today = datetime.date.today()
+        admission_date = parse_stored_date(
+            patient.get("date_registered")
+        )
+        if not is_valid_admission_date(admission_date, today):
+            admission_date = today
+        selected_admission_date = st.date_input(
+            FIELD_LABELS["date_registered"],
+            value=admission_date,
+            min_value=MIN_ADMISSION_DATE,
+            max_value=today,
+            format=DATE_DISPLAY_FORMAT,
+            key=_view_edit_key(
+                patient_id,
+                section_key,
+                "date_registered",
+            ),
+        )
         return {
             "status": st.selectbox(
                 FIELD_LABELS["status"],
@@ -620,7 +648,12 @@ def _render_view_section_editor(patient_id, patient, section_key):
                     section_key,
                     "status",
                 ),
-            )
+            ),
+            "date_registered": (
+                selected_admission_date.isoformat()
+                if selected_admission_date
+                else None
+            ),
         }
 
     if section_key == "referral":
@@ -3176,11 +3209,19 @@ def _render_patient_editor(target_id, p):
                 disabled=True,
                 key=f"edit_{target_id}_patient_case_number",
             )
-            st.text_input(
+            today = datetime.date.today()
+            admission_date_value = parse_stored_date(
+                p.get("date_registered")
+            )
+            if not is_valid_admission_date(admission_date_value, today):
+                admission_date_value = today
+            admission_date = st.date_input(
                 FIELD_LABELS["date_registered"],
-                value=format_date_for_display(p.get("date_registered")),
-                disabled=True,
-                key=f"edit_{target_id}_date_registered_display",
+                value=admission_date_value,
+                min_value=MIN_ADMISSION_DATE,
+                max_value=today,
+                format=DATE_DISPLAY_FORMAT,
+                key=f"edit_{target_id}_date_registered",
             )
             status_value = p.get("status") or ADMINISTRATIVE_STATUS_OPTIONS[0]
             status_options = list(ADMINISTRATIVE_STATUS_OPTIONS)
@@ -3754,6 +3795,12 @@ def _render_patient_editor(target_id, p):
             validation_errors.extend(
                 validate_worker_names({"Worker Name": ref_by})
             )
+            validation_errors.extend(
+                _view_section_validation_errors(
+                    "administration",
+                    {"date_registered": admission_date},
+                )
+            )
             if g_contact_number and not _is_valid_contact_number(g_contact_number):
                 validation_errors.append(
                     "Contact Number must contain 11 digits starting with 09."
@@ -3798,6 +3845,7 @@ def _render_patient_editor(target_id, p):
                     conn.execute(
                         """
                         UPDATE patients SET
+                            date_registered = ?,
                             referral_noted_by = ?, referring_person_or_instance = ?,
                             date_of_referral = ?, means_of_referral = ?,
                             referral_request = ?,
@@ -3833,6 +3881,7 @@ def _render_patient_editor(target_id, p):
                         WHERE patient_id = ?
                         """,
                         (
+                            admission_date.isoformat(),
                             ref_by,
                             referring_person,
                             (

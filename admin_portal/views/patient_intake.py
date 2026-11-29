@@ -21,6 +21,21 @@ SECTION_TITLES = {
 }
 
 MIN_BIRTH_DATE = datetime.date(1900, 1, 1)
+MIN_ADMISSION_DATE = datetime.date(1950, 1, 1)
+ADMISSION_DATE_VALIDATION_MESSAGE = (
+    "Admission Date must be from 01/01/1950 through today."
+)
+
+
+def is_valid_admission_date(value, today=None):
+    today = today or datetime.date.today()
+    if isinstance(value, datetime.datetime):
+        value = value.date()
+    return (
+        isinstance(value, datetime.date)
+        and MIN_ADMISSION_DATE <= value <= today
+    )
+
 
 FIELD_LABELS = {
     "referral_noted_by": "Information Noted By:",
@@ -66,7 +81,7 @@ FIELD_LABELS = {
     "treatment": "Treatment:",
     "status": "Current Administrative Status:",
     "patient_case_number": "Patient ID / Case Number:",
-    "date_registered": "Date Registered:",
+    "date_registered": "Admission Date:",
 }
 
 SEX_OPTIONS = ("Male", "Female", "Others")

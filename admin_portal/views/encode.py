@@ -14,13 +14,16 @@ from database import (
 )
 from views.patient_intake import (
     ADMINISTRATIVE_STATUS_OPTIONS,
+    ADMISSION_DATE_VALIDATION_MESSAGE,
     CIVIL_STATUS_OPTIONS,
     EDUCATIONAL_ATTAINMENT_OPTIONS,
     FIELD_LABELS,
     INFORMATION_NOTED_BY_OPTIONS,
+    MIN_ADMISSION_DATE,
     MIN_BIRTH_DATE,
     SECTION_TITLES,
     SEX_OPTIONS,
+    is_valid_admission_date,
 )
 from views.record_tables import (
     DATE_DISPLAY_FORMAT,
@@ -71,6 +74,7 @@ def _is_valid_nonnegative_number(value, *, integer=False, max_value=None):
 
 
 _WORKER_NAME_NOT_PROVIDED = object()
+_ADMISSION_DATE_NOT_PROVIDED = object()
 
 
 def _encode_validation_errors(
@@ -82,10 +86,16 @@ def _encode_validation_errors(
     poverty_threshold,
     family_composition,
     name_fields=None,
+    admission_date=_ADMISSION_DATE_NOT_PROVIDED,
     worker_name=_WORKER_NAME_NOT_PROVIDED,
 ):
     errors = []
     errors.extend(validate_person_names(name_fields or {}))
+    if (
+        admission_date is not _ADMISSION_DATE_NOT_PROVIDED
+        and not is_valid_admission_date(admission_date)
+    ):
+        errors.append(ADMISSION_DATE_VALIDATION_MESSAGE)
     if worker_name is not _WORKER_NAME_NOT_PROVIDED:
         errors.extend(validate_worker_names({"Worker Name": worker_name}))
     if not _is_valid_contact_number(contact_number):
@@ -526,6 +536,14 @@ def show_encode_page():
             ADMINISTRATIVE_STATUS_OPTIONS,
             key=widget_key("status"),
         )
+        admission_date = st.date_input(
+            FIELD_LABELS["date_registered"],
+            value=today,
+            min_value=MIN_ADMISSION_DATE,
+            max_value=today,
+            format=DATE_DISPLAY_FORMAT,
+            key=widget_key("date_registered"),
+        )
 
     with st.container(border=True, key="encode-intake-section-referral"):
         st.markdown(f"#### {SECTION_TITLES['referral']}")
@@ -925,6 +943,7 @@ def show_encode_page():
         annual_income=annual_income,
         poverty_threshold=poverty_threshold,
         family_composition=edited_family_df,
+        admission_date=admission_date,
         name_fields={
             "First Name": first_name,
             "Middle Name": middle_name,
@@ -957,6 +976,7 @@ def show_encode_page():
 
                 raw_payload = {
                     "patient_case_number": patient_case_number,
+                    "date_registered": admission_date.isoformat(),
                     "referral_noted_by": referral_noted_by,
                     "referring_person_or_instance": referring_person_or_instance,
                     "date_of_referral": (

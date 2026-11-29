@@ -1,5 +1,8 @@
+import datetime
 import importlib
+import sqlite3
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -68,6 +71,139 @@ class PatientInputValidationTests(unittest.TestCase):
             encode._is_valid_nonnegative_number(121, integer=True, max_value=120)
         )
         self.assertFalse(encode._is_valid_nonnegative_number(float("inf")))
+
+    def test_admission_date_validation_accepts_past_and_rejects_future(self):
+        today = datetime.date.today()
+        base_values = {
+            "contact_number": "09123456789",
+            "calculated_age": 25,
+            "household_member_count": 3,
+            "annual_income": 1000,
+            "poverty_threshold": 500,
+            "family_composition": pd.DataFrame(
+                columns=record_tables.FAMILY_COLUMNS
+            ),
+        }
+        historical_date = datetime.date(1999, 12, 31)
+        self.assertEqual(
+            encode._encode_validation_errors(
+                **base_values,
+                admission_date=historical_date,
+            ),
+            [],
+        )
+        self.assertEqual(
+            manage._view_section_validation_errors(
+                "administration",
+                {"date_registered": historical_date.isoformat()},
+            ),
+            [],
+        )
+
+        future_date = today + datetime.timedelta(days=1)
+        self.assertIn(
+            "Admission Date",
+            " ".join(
+                encode._encode_validation_errors(
+                    **base_values,
+                    admission_date=future_date,
+                )
+            ),
+        )
+        self.assertTrue(
+            manage._view_section_validation_errors(
+                "administration",
+                {"date_registered": future_date.isoformat()},
+            )
+        )
+        pre_minimum_date = datetime.date(1949, 12, 31)
+        self.assertTrue(
+            encode._encode_validation_errors(
+                **base_values,
+                admission_date=pre_minimum_date,
+            )
+        )
+
+    def test_admission_date_is_saved_and_audited_on_record_updates(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "patients.sqlite"
+            connection = sqlite3.connect(database_path)
+            connection.execute(
+                """
+                CREATE TABLE patients (
+                    patient_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    patient_case_number TEXT,
+                    date_registered TEXT,
+                    status TEXT
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE admin_logs (
+                    log_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    action_type TEXT,
+                    details TEXT
+                )
+                """
+            )
+            connection.commit()
+            connection.close()
+
+            def connect():
+                return sqlite3.connect(database_path)
+
+            with patch.object(
+                encode,
+                "get_local_connection",
+                side_effect=connect,
+            ):
+                patient_id = encode._save_patient_record(
+                    {
+                        "patient_case_number": "BOC-2026-0001",
+                        "date_registered": "1999-12-31",
+                    },
+                    "Maya",
+                    "Sample",
+                )
+
+            with patch.object(
+                manage,
+                "get_local_connection",
+                side_effect=connect,
+            ):
+                manage._save_view_record_section(
+                    patient_id,
+                    {
+                        "patient_case_number": "BOC-2026-0001",
+                        "first_name": "Maya",
+                        "last_name": "Sample",
+                    },
+                    "administration",
+                    {
+                        "date_registered": "2001-02-03",
+                        "status": "Active",
+                    },
+                )
+
+            connection = sqlite3.connect(database_path)
+            try:
+                record = connection.execute(
+                    "SELECT date_registered, status FROM patients "
+                    "WHERE patient_id = ?",
+                    (patient_id,),
+                ).fetchone()
+                audit_actions = [
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT action_type FROM admin_logs"
+                    ).fetchall()
+                ]
+            finally:
+                connection.close()
+
+        self.assertEqual(record, ("2001-02-03", "Active"))
+        self.assertIn("PATIENT RECORD EDITED", audit_actions)
 
     def test_encode_submission_collects_contact_and_numeric_errors(self):
         errors = encode._encode_validation_errors(
