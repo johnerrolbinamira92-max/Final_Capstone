@@ -1807,14 +1807,13 @@ def _render_selected_patient_detail(selected_id):
                 _render_patient_details(patient)
 
         with return_sessions_tab:
-            heading_column, action_column = st.columns(
+            anchor_column, action_column = st.columns(
                 [5, 2],
                 vertical_alignment="center",
             )
-            with heading_column:
+            with anchor_column:
                 st.markdown(
-                    '<div id="section-return_sessions">'
-                    "<h4>Return Sessions</h4></div>",
+                    '<div id="section-return_sessions"></div>',
                     unsafe_allow_html=True,
                 )
             with action_column:
@@ -2944,7 +2943,7 @@ def _render_return_session_history(
                                     )
                                     st.rerun()
                     else:
-                        st.markdown("##### Return Session")
+                        st.markdown("##### Session Status")
                         st.caption(
                             session["Attendance / status"]
                             or "—"
